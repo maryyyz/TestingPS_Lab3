@@ -37,4 +37,4 @@ api.add_resource(CategoryAPI, '/api/categories/', '/api/categories/<int:category
 api.add_resource(CartAPI, '/api/carts/', '/api/carts/<int:user_id>')
 
 if __name__ == '__main__':
-    app.run(host='127.0.0.1', port=8080, debug=False)
+    app.run(host='127.0.0.1', port=8080, debug=True)
