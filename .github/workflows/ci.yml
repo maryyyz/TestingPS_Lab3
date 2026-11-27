@@ -1,0 +1,167 @@
+name: Smart Basket CI/CD
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, Unit and Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements-ci.txt
+
+      - name: Ruff lint
+        run: |
+          python -m ruff check main.py controller.py model.py api.py db.py pages tests seed_db.py --select E9,F63,F7,F82
+
+      - name: Unit tests
+        run: |
+          python -m pytest tests/test_unit.py -v
+
+      - name: Integration tests and coverage
+        run: |
+          python -m pytest tests/test_unit.py tests/test_integration.py tests/test_database.py -v \
+            --cov=main \
+            --cov=controller \
+            --cov=model \
+            --cov=api \
+            --cov=db \
+            --cov-report=term-missing \
+            --cov-report=html \
+            --cov-report=xml \
+            --cov-fail-under=80 \
+            --junitxml=test-report.xml
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-and-test-reports
+          path: |
+            htmlcov/
+            coverage.xml
+            test-report.xml
+
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements-ci.txt
+
+      - name: Bandit security gate
+        run: |
+          python -m bandit main.py controller.py model.py api.py db.py seed_db.py --severity-level high
+
+  e2e:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    needs: [quality, security]
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements-ci.txt
+
+      - name: Install Chromium
+        run: |
+          python -m playwright install --with-deps chromium
+
+      - name: Initialize database
+        run: |
+          python seed_db.py
+
+      - name: Start application
+        run: |
+          python main.py > server.log 2>&1 &
+
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8080/login > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+
+          cat server.log
+          exit 1
+
+      - name: Run E2E tests
+        run: |
+          python -m pytest tests/test_e2e.py -v \
+            --base-url http://127.0.0.1:8080 \
+            --screenshot only-on-failure \
+            --tracing retain-on-failure \
+            --junitxml=e2e-report.xml
+
+      - name: Upload E2E reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: |
+            e2e-report.xml
+            test-results/
+            cart_result.png
+            checkout_result.png
+            server.log
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [quality, security, e2e]
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate Python source
+        run: |
+          python -m compileall main.py controller.py model.py api.py db.py seed_db.py
+
+      - name: Package application
+        run: |
+          mkdir -p dist
+          tar -czf dist/smart-basket.tar.gz \
+            main.py controller.py model.py api.py db.py seed_db.py \
+            templates static requirements-ci.txt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-basket-build
+          path: dist/

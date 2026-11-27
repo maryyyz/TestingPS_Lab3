@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.sqlite3
+*.db
+.env
+test-results/
+playwright-report/
+cart_result.png
+checkout_result.png
