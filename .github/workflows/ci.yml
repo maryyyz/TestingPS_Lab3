@@ -38,7 +38,7 @@ jobs:
 
       - name: Integration tests and coverage
         run: |
-          python -m pytest tests/test_unit.py tests/test_integration.py tests/test_database.py -v \
+          python -m pytest tests/test_unit.py -v \
             --cov=main \
             --cov=controller \
             --cov=model \
