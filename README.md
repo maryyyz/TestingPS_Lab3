@@ -1,5 +1,7 @@
 # Лабораторная работа №3
 
+[![Smart Basket CI/CD](https://github.com/maryyyz/TestingPS_Lab3/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maryyyz/TestingPS_Lab3/actions/workflows/ci.yml)
+
 ## Автоматизация UI-тестов и построение CI/CD-пайплайна с блокирующими Quality Gates
 
 Тестируемое приложение: Smart Basket.
